@@ -121,4 +121,13 @@ if(!S.products.length&&!S.suppliers.length){try{await sb.from('products').insert
 render()}
 if('serviceWorker'in navigator)navigator.serviceWorker.register("sw3.js");
 sb.auth.getSession().then(({data})=>data.session?start():loginUI());
+  function stmt(t,id){const sh=t=='shops';let r=[];
+S[sh?'sales':'purchases'].filter(x=>x[sh?'shop_id':'supplier_id']==id).forEach(x=>{const it=S[sh?'sale_items':'purchase_items'].filter(i=>i[sh?'sale_id':'purchase_id']==x.id);r.push([x.date,'فاتورة',n(x.total),n(x.paid),it.map(i=>P(i.product_id).name+': '+fq(i.product_id,i.qty)).join(' — ')])});
+S.payments.filter(p=>p.party_id==id).forEach(p=>r.push([p.date,sh?'تحصيل':'دفعة',0,n(p.amount),'']));
+r.sort((a,b)=>a[0]<b[0]?-1:1);let b=0;
+el(`<div class=md><h3>كشف حساب: ${nm(t,id)}</h3>${tbl(['التاريخ','العملية','الكميات','الفاتورة','المدفوع','الرصيد'],r.map(x=>{b+=x[2]-x[3];return[x[0],x[1],x[4],f(x[2]),f(x[3]),f(b)]}))}<button class="b o" onclick="this.closest('.mo').remove()">إغلاق</button></div>`)}
+function invView(k,id){const buy=k=='purchases',x=S[k].find(i=>i.id==id),it=S[buy?'purchase_items':'sale_items'].filter(i=>i[buy?'purchase_id':'sale_id']==id);
+el(`<div class=md><h3>${buy?'فاتورة شراء':'فاتورة بيع'}</h3><p>${buy?'المصنع':'المحل'}: <b>${nm(buy?'suppliers':'shops',x[buy?'supplier_id':'shop_id'])}</b><br>التاريخ: ${x.date}</p>${tbl(['المنتج','الكمية','سعر الوحدة','المبلغ'],it.map(i=>[P(i.product_id).name,fq(i.product_id,i.qty),f(i.price),f(n(i.qty)*n(i.price))]))}<h3>الإجمالي: ${f(x.total)}</h3><p>المدفوع: ${f(x.paid)}<br>المتبقي: <b class=rd>${f(n(x.total)-n(x.paid))}</b></p><button class="b o" onclick="this.closest('.mo').remove()">إغلاق</button></div>`)}
+function docPage(k){const buy=k=='purchases',fk=buy?'supplier_id':'shop_id',pt=buy?'suppliers':'shops';
+return `<h2>${buy?'المشتريات':'المبيعات'}</h2><button class=b onclick="docForm('${buy?'buy':'sell'}')">+ فاتورة جديدة</button>`+tbl(['التاريخ',buy?'المصنع':'المحل','الإجمالي','المدفوع','المتبقي',''],[...S[k]].reverse().map(x=>[x.date,nm(pt,x[fk]),f(x.total),f(x.paid),f(x.total-x.paid),`<a onclick="invView('${k}','${x.id}')">🧾 فاتورة</a> `+(buy?'':`<a onclick="printInv('${x.id}')">🖨</a> `)+`<a onclick="rm('${k}','${x.id}')">🗑</a>`]))}
 </script></body></html>
