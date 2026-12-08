@@ -63,6 +63,29 @@ nav a.on{color:#fff;background:linear-gradient(135deg,var(--m),var(--l));box-sha
 .bar div:nth-child(7n+2){background:linear-gradient(#c4b5fd,var(--c4))}.bar div:nth-child(7n+3){background:linear-gradient(#5eead4,var(--c2))}.bar div:nth-child(7n+4){background:linear-gradient(#fcd34d,var(--c3))}
 .bar div:nth-child(7n+5){background:linear-gradient(#f9a8d4,var(--c5))}.bar div:nth-child(7n+6){background:linear-gradient(#fdba74,var(--c9))}.bar div:nth-child(7n){background:linear-gradient(#86efac,var(--c6))}
 .bar+.bar{height:auto;padding:4px 12px 8px;font-size:11px;text-align:center;box-shadow:none;background:none;color:var(--mut)}.bar+.bar span{flex:1}
+/* مخطط المبيعات الاحترافي */
+.ch{background:var(--card);border-radius:var(--rad);padding:16px 14px 12px;box-shadow:var(--sh);border:1px solid var(--line)}
+.chh{display:flex;justify-content:space-between;gap:10px;margin-bottom:14px}
+.chh small{display:block;color:var(--mut);font-size:12px;font-weight:600}
+.chh b{font-size:18px;font-weight:800}
+.chh div:last-child{text-align:left}
+.chp{position:relative;height:170px}
+.gl{position:absolute;inset-inline:0;height:0;border-top:1px dashed var(--line)}
+.gl u{position:absolute;inset-inline-start:0;top:-8px;font-size:10px;color:var(--mut);text-decoration:none;font-weight:600}
+.cb{position:absolute;inset:0;display:flex;align-items:flex-end;gap:9px;padding-inline-start:34px}
+.cc{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0}
+.cc em{font-style:normal;font-size:10.5px;font-weight:700;color:var(--mut);margin-bottom:4px;white-space:nowrap}
+.cc .bb{width:100%;min-height:4px;border-radius:9px 9px 3px 3px;background:linear-gradient(180deg,color-mix(in srgb,var(--l) 70%,var(--card)),color-mix(in srgb,var(--m) 55%,var(--card)));transform-origin:bottom;animation:gr .6s cubic-bezier(.2,.8,.2,1) both}
+.cc.td .bb{background:linear-gradient(180deg,var(--l),var(--m));box-shadow:0 6px 16px rgba(37,99,235,.35)}
+.cc.td em{color:var(--m)}
+.cc.bs em{color:var(--g)}
+.cc:nth-child(2) .bb{animation-delay:.05s}.cc:nth-child(3) .bb{animation-delay:.1s}.cc:nth-child(4) .bb{animation-delay:.15s}.cc:nth-child(5) .bb{animation-delay:.2s}.cc:nth-child(6) .bb{animation-delay:.25s}.cc:nth-child(7) .bb{animation-delay:.3s}
+@keyframes gr{from{transform:scaleY(0)}}
+.cx{display:flex;gap:9px;padding-inline-start:34px;margin-top:8px}
+.cx span{flex:1;text-align:center;font-size:11px;color:var(--mut);font-weight:700;line-height:1.3}
+.cx span small{display:block;font-weight:600;opacity:.8}
+.cx span.td{color:var(--m)}
+.cx span.td small{opacity:1}
 @media print{body *{visibility:hidden}}
 </style></head><body><div id="app"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -147,14 +170,21 @@ m.remove();await load();render();toast('تم حفظ الفاتورة')}catch(x){
 function printInv(id){const s=S.sales.find(x=>x.id==id),it=S.sale_items.filter(x=>x.sale_id==id),w=open('','_blank');
 w.document.write(`<html dir=rtl><body style="font-family:Tahoma;padding:20px"><h2>NEXA MILK</h2><p>المحل: ${nm('shops',s.shop_id)} — التاريخ: ${s.date}</p><table border=1 cellpadding=6 style="border-collapse:collapse;width:100%"><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>المجموع</th></tr>${opts(it,x=>`<tr><td>${P(x.product_id).name}</td><td>${fq(x.product_id,x.qty)}</td><td>${f(x.price)}</td><td>${f(x.qty*x.price)}</td></tr>`)}</table><h3>الإجمالي ${f(s.total)} | المدفوع ${f(s.paid)} | المتبقي ${f(s.total-s.paid)}</h3></body></html>`);w.document.close();w.print()}
 // ===== الصفحات =====
+const DNM=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const shr=v=>v>=1e6?+(v/1e6).toFixed(1)+'M':v>=1e3?+(v/1e3).toFixed(1)+'k':Math.round(v);
+function salesChart(days,dv){const mx=Math.max(...dv,1000),pw=Math.pow(10,Math.floor(Math.log10(mx)))/2,top=Math.ceil(mx*1.05/pw)*pw,tot=dv.reduce((a,b)=>a+b,0),best=dv.indexOf(Math.max(...dv));
+return `<div class=ch><div class=chh><div><small>إجمالي 7 أيام</small><b>${f(tot)}</b></div><div><small>المتوسط اليومي</small><b>${f(tot/7)}</b></div></div>
+<div class=chp><i class=gl style="bottom:100%"><u>${shr(top)}</u></i><i class=gl style="bottom:50%"><u>${shr(top/2)}</u></i><i class=gl style="bottom:0"><u>0</u></i>
+<div class=cb>${dv.map((v,i)=>`<div class="cc${i==6?' td':''}${i==best&&v>0?' bs':''}"><em>${v?shr(v):''}</em><div class=bb style="height:${v/top*100}%"></div></div>`).join('')}</div></div>
+<div class=cx>${days.map((d,i)=>`<span class="${i==6?'td':''}">${DNM[new Date(d+'T12:00:00').getDay()]}<small>${d.slice(8)}</small></span>`).join('')}</div></div>`}
 function home(){const s=since(per),inP=x=>x.date>=s,sales=S.sales.filter(inP),ids=new Set(sales.map(x=>x.id)),items=S.sale_items.filter(x=>ids.has(x.sale_id));
 const rev=sum(sales,'total'),cogs=items.reduce((a,x)=>a+n(x.qty)*n(x.cost),0),gross=rev-cogs,ex=sum(S.expenses.filter(inP),'amount'),wg=sum(S.worker_days.filter(inP),'wage'),net=gross-ex-wg;
 const val=act('products').reduce((a,p)=>a+Math.max(0,stock(p.id))*avg(p.id),0);
 const np=act('shops').filter(x=>isNoP(x.id)),npDebt=np.reduce((t,x)=>t+debt('shops',x.id),0);
 const C=[['💰','إجمالي المبيعات',f(rev)],['🚚','إجمالي المشتريات',f(sum(S.purchases.filter(inP),'total'))],['📈','الربح الإجمالي',f(gross)],['🧾','المصاريف التشغيلية',f(ex+wg)],['✅','صافي الربح',`<span class=${net<0?'rd':'gn'}>${f(net)}</span>`],['📦','قيمة المخزون',f(val)],['🏪','ديون المحلات',`<span class=rd>${f(act('shops').reduce((a,x)=>a+debt('shops',x.id),0))}</span>`],['🏭','ديون المصانع',`<span class=rd>${f(act('suppliers').reduce((a,x)=>a+debt('suppliers',x.id),0))}</span>`],['👥','عدد المحلات',act('shops').length],['🥛','عدد المنتجات',act('products').length],['🏷️','محلات بدون ربح',`${np.length} محل<br><span class=rd style="font-size:15px">دين: ${f(npDebt)}</span>`,'nop']];
-const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return d.toISOString().slice(0,10)}),dv=days.map(d=>sum(S.sales.filter(x=>x.date==d),'total')),mx=Math.max(...dv,1);
+const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return d.toISOString().slice(0,10)}),dv=days.map(d=>sum(S.sales.filter(x=>x.date==d),'total'));
 const pp={};items.forEach(x=>{pp[x.product_id]=(pp[x.product_id]||0)+n(x.qty)*(n(x.price)-n(x.cost))});const sp={};Object.keys(pp).forEach(id=>{const k=P(id).supplier_id;sp[k]=(sp[k]||0)+pp[id]});
-return `<h2>لوحة التحكم</h2><select onchange="per=this.value;render()">${opts([['day','اليوم'],['week','آخر 7 أيام'],['month','هذا الشهر'],['year','هذه السنة'],['all','الكل']],([v,x])=>`<option value=${v} ${v==per?'selected':''}>${x}</option>`)}</select><div class=g>${opts(C,c=>`<div class=s ${c[3]?`onclick="go('${c[3]}')" style="cursor:pointer"`:''}><small>${c[0]} ${c[1]}</small><div>${c[2]}</div></div>`)}</div><h3>مبيعات آخر 7 أيام</h3><div class=bar>${opts(dv,v=>`<div style="height:${v/mx*100}%"></div>`)}</div><div class=bar>${opts(days,d=>`<span>${d.slice(8)}</span>`)}</div><h3>ربح كل منتج</h3>${tbl(['المنتج','الربح'],Object.keys(pp).map(id=>[P(id).name,f(pp[id])]))}<h3>ربح كل مصنع</h3>${tbl(['المصنع','الربح'],Object.keys(sp).map(id=>[nm('suppliers',id)||'بدون مصنع',f(sp[id])]))}<p style="color:var(--mut);font-size:13px">الربح الإجمالي = المبيعات − تكلفة البضاعة المباعة. صافي الربح = الربح الإجمالي − المصاريف − أجور الحمال.</p>`}
+return `<h2>لوحة التحكم</h2><select onchange="per=this.value;render()">${opts([['day','اليوم'],['week','آخر 7 أيام'],['month','هذا الشهر'],['year','هذه السنة'],['all','الكل']],([v,x])=>`<option value=${v} ${v==per?'selected':''}>${x}</option>`)}</select><div class=g>${opts(C,c=>`<div class=s ${c[3]?`onclick="go('${c[3]}')" style="cursor:pointer"`:''}><small>${c[0]} ${c[1]}</small><div>${c[2]}</div></div>`)}</div><h3>مبيعات آخر 7 أيام</h3>${salesChart(days,dv)}<h3>ربح كل منتج</h3>${tbl(['المنتج','الربح'],Object.keys(pp).map(id=>[P(id).name,f(pp[id])]))}<h3>ربح كل مصنع</h3>${tbl(['المصنع','الربح'],Object.keys(sp).map(id=>[nm('suppliers',id)||'بدون مصنع',f(sp[id])]))}<p style="color:var(--mut);font-size:13px">الربح الإجمالي = المبيعات − تكلفة البضاعة المباعة. صافي الربح = الربح الإجمالي − المصاريف − أجور الحمال.</p>`}
 function docPage(k){const buy=k=='purchases',fk=buy?'supplier_id':'shop_id',pt=buy?'suppliers':'shops';
 return `<h2>${buy?'المشتريات':'المبيعات'}</h2><button class=b onclick="docForm('${buy?'buy':'sell'}')">+ فاتورة جديدة</button>${buy?`<button class="b o" onclick="go('pall')">📋 إجمالي الفواتير بالصور</button>`:''}`+tbl(['التاريخ',buy?'المصنع':'المحل','الإجمالي','المدفوع','المتبقي',''],[...S[k]].sort(srt).map(x=>[x.date,nm(pt,x[fk]),f(x.total),f(x.paid),f(x.total-x.paid),`<a onclick="invView('${k}','${x.id}')">🧾 فاتورة${x.hasimg?' 📷':''}</a> `+(buy?`<a onclick="docForm('buy','${x.id}')">✏️</a> `:`<a onclick="printInv('${x.id}')">🖨</a> `)+`<a onclick="rm('${k}','${x.id}')">🗑</a>`]))}
 function parties(t){const sh=t=='shops',tot=x=>sum(S.sales.filter(s=>s.shop_id==x.id),'total');let a=act(t).filter(x=>((x.name||'')+(x.owner||'')+(x.phone||'')).includes(q));if(sh)a.sort((u,v)=>tot(v)-tot(u));
