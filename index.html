@@ -166,7 +166,7 @@ const oldIds=ex?S.purchase_items.filter(i=>i.purchase_id==ex.id).map(i=>i.id):[]
 const{error}=await sb.from(buy?'purchase_items':'sale_items').insert(L.map(x=>({[buy?'purchase_id':'sale_id']:h.id,product_id:x.product_id,qty:x.qty,price:x.price,...(buy?{}:{cost:avg(x.product_id)})})));
 if(error){if(!ex)await sb.from(buy?'purchases':'sales').delete().eq('id',h.id);throw error}
 if(oldIds.length){const{error:e2}=await sb.from('purchase_items').delete().in('id',oldIds);if(e2)throw e2}
-m.remove();await load();render();toast('تم حفظ الفاتورة')}catch(x){if(x&&x.message)toast(x.message);e.target.disabled=false}}}
+m.remove();await load();render();toast('تم حفظ الفاتورة');if(!ex)(buy?buyPic:invPic)(h.id)}catch(x){if(x&&x.message)toast(x.message);e.target.disabled=false}}}
 function printInv(id){const s=S.sales.find(x=>x.id==id),it=S.sale_items.filter(x=>x.sale_id==id),w=open('','_blank');
 w.document.write(`<html dir=rtl><body style="font-family:Tahoma;padding:20px"><h2>NEXA MILK</h2><p>المحل: ${nm('shops',s.shop_id)} — التاريخ: ${s.date}</p><table border=1 cellpadding=6 style="border-collapse:collapse;width:100%"><tr><th>المنتج</th><th>الكمية</th><th>سعر الوحدة</th><th>المجموع</th></tr>${opts(it,x=>`<tr><td>${P(x.product_id).name}</td><td>${fq(x.product_id,x.qty)}</td><td>${f(x.price)}</td><td>${f(x.qty*x.price)}</td></tr>`)}</table><h3>الإجمالي ${f(s.total)} | المدفوع ${f(s.paid)} | المتبقي ${f(s.total-s.paid)}</h3></body></html>`);w.document.close();w.print()}
 // ===== الصفحات =====
@@ -186,7 +186,7 @@ const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+
 const pp={};items.forEach(x=>{pp[x.product_id]=(pp[x.product_id]||0)+n(x.qty)*(n(x.price)-n(x.cost))});const sp={};Object.keys(pp).forEach(id=>{const k=P(id).supplier_id;sp[k]=(sp[k]||0)+pp[id]});
 return `<h2>لوحة التحكم</h2><select onchange="per=this.value;render()">${opts([['day','اليوم'],['week','آخر 7 أيام'],['month','هذا الشهر'],['year','هذه السنة'],['all','الكل']],([v,x])=>`<option value=${v} ${v==per?'selected':''}>${x}</option>`)}</select><div class=g>${opts(C,c=>`<div class=s ${c[3]?`onclick="go('${c[3]}')" style="cursor:pointer"`:''}><small>${c[0]} ${c[1]}</small><div>${c[2]}</div></div>`)}</div><h3>مبيعات آخر 7 أيام</h3>${salesChart(days,dv)}<h3>ربح كل منتج</h3>${tbl(['المنتج','الربح'],Object.keys(pp).map(id=>[P(id).name,f(pp[id])]))}<h3>ربح كل مصنع</h3>${tbl(['المصنع','الربح'],Object.keys(sp).map(id=>[nm('suppliers',id)||'بدون مصنع',f(sp[id])]))}<p style="color:var(--mut);font-size:13px">الربح الإجمالي = المبيعات − تكلفة البضاعة المباعة. صافي الربح = الربح الإجمالي − المصاريف − أجور الحمال.</p>`}
 function docPage(k){const buy=k=='purchases',fk=buy?'supplier_id':'shop_id',pt=buy?'suppliers':'shops';
-return `<h2>${buy?'المشتريات':'المبيعات'}</h2><button class=b onclick="docForm('${buy?'buy':'sell'}')">+ فاتورة جديدة</button>${buy?`<button class="b o" onclick="go('pall')">📋 إجمالي الفواتير بالصور</button>`:''}`+tbl(['التاريخ',buy?'المصنع':'المحل','الإجمالي','المدفوع','المتبقي',''],[...S[k]].sort(srt).map(x=>[x.date,nm(pt,x[fk]),f(x.total),f(x.paid),f(x.total-x.paid),`<a onclick="invView('${k}','${x.id}')">🧾 فاتورة${x.hasimg?' 📷':''}</a> `+(buy?`<a onclick="docForm('buy','${x.id}')">✏️</a> `:`<a onclick="printInv('${x.id}')">🖨</a> `)+`<a onclick="rm('${k}','${x.id}')">🗑</a>`]))}
+return `<h2>${buy?'المشتريات':'المبيعات'}</h2><button class=b onclick="docForm('${buy?'buy':'sell'}')">+ فاتورة جديدة</button>${buy?`<button class="b o" onclick="go('pall')">📋 إجمالي الفواتير بالصور</button>`:''}`+tbl(['التاريخ',buy?'المصنع':'المحل','الإجمالي','المدفوع','المتبقي',''],[...S[k]].sort(srt).map(x=>[x.date,nm(pt,x[fk]),f(x.total),f(x.paid),f(x.total-x.paid),`<a onclick="invView('${k}','${x.id}')">🧾 فاتورة${x.hasimg?' 📷':''}</a> `+(buy?`<a onclick="docForm('buy','${x.id}')">✏️</a> <a onclick="buyPic('${x.id}')">🖼</a> `:`<a onclick="invPic('${x.id}')">🖼</a> <a onclick="printInv('${x.id}')">🖨</a> `)+`<a onclick="rm('${k}','${x.id}')">🗑</a>`]))}
 function parties(t){const sh=t=='shops',tot=x=>sum(S.sales.filter(s=>s.shop_id==x.id),'total');let a=act(t).filter(x=>((x.name||'')+(x.owner||'')+(x.phone||'')).includes(q));if(sh)a.sort((u,v)=>tot(v)-tot(u));
 return `<h2>${sh?'المحلات':'المصانع'}</h2><button class=b onclick="add('${t}')">+ إضافة</button><input placeholder="بحث ثم اضغط Enter" onchange="q=this.value;render()" value="${q}">`+opts(a,x=>`<div class=c2><b>${x.name}</b> ${x.owner||''} ${x.phone||''}<br>${sh?'إجمالي الفواتير: '+f(tot(x))+' | ':''}الدين: <b class=${debt(t,x.id)>0?'rd':''}>${f(debt(t,x.id))}</b><div class=row><a onclick="stmt('${t}','${x.id}')">كشف الحساب</a>${sh?'':`<a onclick="supInv('${x.id}')">الفواتير</a>`}<a onclick="pay('${t}','${x.id}')">${sh?'تحصيل':'دفع'}</a><a onclick="edit('${t}','${x.id}')">تعديل</a><a onclick="rm('${t}','${x.id}')">حذف</a></div></div>`)}
 const products=()=>`<h2>المنتجات</h2><button class=b onclick="add('products')">+ منتج جديد</button>`+tbl(['المنتج','المصنع','شراء','بيع','المخزون',''],act('products').map(p=>[p.name,nm('suppliers',p.supplier_id),f(p.buy_price),f(p.sell_price),fq(p.id,stock(p.id)),`<a onclick="edit('products','${p.id}')">✏️</a> <a onclick="rm('products','${p.id}')">🗑</a>`]));
@@ -209,7 +209,7 @@ const go=p=>{page=p;q='';render();scrollTo(0,0)};
 function render(){const V={home,sales:()=>docPage('sales'),purchases:()=>docPage('purchases'),stock:stockPg,pall,nop,products,suppliers:()=>parties('suppliers'),shops:()=>parties('shops'),expenses,workers,more},top=NAV.some(x=>x[0]==page);
 app.innerHTML=`<header><b>💧 NEXA MILK</b><button onclick="sb.auth.signOut().then(loginUI)">خروج</button></header><main>${top?'':`<a onclick="go('more')">→ رجوع</a>`}${V[page]()}</main><nav>${opts(NAV,x=>`<a class="${x[0]==page||(!top&&x[0]=='more')?'on':''}" onclick="go('${x[0]}')"><span>${x[1]}</span>${x[2]}</a>`)}</nav>`;lazyImgs()}
 function invView(k,id){const buy=k=='purchases',x=S[k].find(i=>i.id==id),it=S[buy?'purchase_items':'sale_items'].filter(i=>i[buy?'purchase_id':'sale_id']==id);
-el(`<div class=md><h3>${buy?'فاتورة شراء':'فاتورة بيع'}</h3><p>${buy?'المصنع':'المحل'}: <b>${nm(buy?'suppliers':'shops',x[buy?'supplier_id':'shop_id'])}</b><br>التاريخ: ${x.date}</p>${tbl(['المنتج','الكمية','سعر الوحدة','المبلغ'],it.map(i=>[P(i.product_id).name,fq(i.product_id,i.qty),f(i.price),f(n(i.qty)*n(i.price))]))}<h3>الإجمالي: ${f(x.total)}</h3><p>المدفوع: ${f(x.paid)}<br>المتبقي: <b class=rd>${f(n(x.total)-n(x.paid))}</b></p>${x.hasimg?`<img data-img="${id}" style="max-width:100%;min-height:60px;border-radius:8px;margin:8px 0">`:''}${buy?`<div class=row><button class="b o" onclick="addInvImg('${id}',0)">📁 ${x.hasimg?'تغيير':'إضافة'} صورة</button><button class="b o" onclick="addInvImg('${id}',1)">📷 كاميرا</button><button class="b o" onclick="this.closest('.mo').remove();docForm('buy','${id}')">✏️ تعديل الفاتورة</button></div>`:''}<button class="b o" onclick="this.closest('.mo').remove()">إغلاق</button></div>`);lazyImgs()}
+el(`<div class=md><h3>${buy?'فاتورة شراء':'فاتورة بيع'}</h3><p>${buy?'المصنع':'المحل'}: <b>${nm(buy?'suppliers':'shops',x[buy?'supplier_id':'shop_id'])}</b><br>التاريخ: ${x.date}</p>${tbl(['المنتج','الكمية','سعر الوحدة','المبلغ'],it.map(i=>[P(i.product_id).name,fq(i.product_id,i.qty),f(i.price),f(n(i.qty)*n(i.price))]))}<h3>الإجمالي: ${f(x.total)}</h3><p>المدفوع: ${f(x.paid)}<br>المتبقي: <b class=rd>${f(n(x.total)-n(x.paid))}</b></p>${x.hasimg?`<img data-img="${id}" style="max-width:100%;min-height:60px;border-radius:8px;margin:8px 0">`:''}${buy?`<div class=row><button class="b o" onclick="addInvImg('${id}',0)">📁 ${x.hasimg?'تغيير':'إضافة'} صورة</button><button class="b o" onclick="addInvImg('${id}',1)">📷 كاميرا</button><button class="b o" onclick="this.closest('.mo').remove();docForm('buy','${id}')">✏️ تعديل الفاتورة</button><button class="b o" onclick="this.closest('.mo').remove();buyPic('${id}')">🖼 صورة / PDF</button></div>`:`<div class=row><button class="b o" onclick="this.closest('.mo').remove();invPic('${id}')">🖼 صورة / PDF</button></div>`}<button class="b o" onclick="this.closest('.mo').remove()">إغلاق</button></div>`);lazyImgs()}
 function addInvImg(id,cam){
 const i=document.createElement('input');i.type='file';i.accept='image/*';if(cam)i.capture='environment';i.style.display='none';document.body.append(i);
 i.onchange=()=>{const fl=i.files[0];i.remove();if(!fl)return;const im=new Image();
@@ -220,6 +220,106 @@ document.querySelectorAll('.mo').forEach(m=>m.remove());await load();render();to
 im.src=URL.createObjectURL(fl)};i.click()}
 function supInv(id){const a=S.purchases.filter(x=>x.supplier_id==id).sort(srt);
 el(`<div class=md><h3>فواتير: ${nm('suppliers',id)}</h3>${tbl(['التاريخ','الإجمالي','المدفوع',''],a.map(x=>[x.date,f(x.total),f(x.paid),`<a onclick="this.closest('.mo').remove();docForm('buy','${x.id}')">✏️ تعديل</a> <a onclick="this.closest('.mo').remove();invView('purchases','${x.id}')">🧾</a>`]))}<button class="b o" onclick="this.closest('.mo').remove()">إغلاق</button></div>`)}
+function mkPdf(c){
+const jpg=Uint8Array.from(atob(c.toDataURL('image/jpeg',.92).split(',')[1]),ch=>ch.charCodeAt(0));
+const W=Math.round(c.width*.6),H=Math.round(c.height*.6),enc=new TextEncoder(),parts=[],off=[];let len=0;
+const add=x=>{const b=typeof x=='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+const obj=(i,body)=>{off[i]=len;add(i+' 0 obj\n'+body+'\nendobj\n')};
+add('%PDF-1.4\n');
+obj(1,'<</Type/Catalog/Pages 2 0 R>>');obj(2,'<</Type/Pages/Kids[3 0 R]/Count 1>>');
+obj(3,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+W+' '+H+']/Contents 4 0 R/Resources<</XObject<</Im0 5 0 R>>>>>>');
+const cs='q '+W+' 0 0 '+H+' 0 0 cm /Im0 Do Q';
+obj(4,'<</Length '+cs.length+'>>\nstream\n'+cs+'\nendstream');
+off[5]=len;add('5 0 obj\n<</Type/XObject/Subtype/Image/Width '+c.width+'/Height '+c.height+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+jpg.length+'>>\nstream\n');add(jpg);add('\nendstream\nendobj\n');
+const x0=len;add('xref\n0 6\n0000000000 65535 f \n');
+for(let i=1;i<=5;i++)add(String(off[i]).padStart(10,'0')+' 00000 n \n');
+add('trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n'+x0+'\n%%EOF');
+return new Blob(parts,{type:'application/pdf'})}
+const TH=[
+{n:'🔵 أزرق',hs:'band',h:'#0a2351',a:'#1e63d6',t:'#0a2351',s:'#5b6b8c',z:'#f2f6fc',ln:'#e3ebf7',bg:'#ffffff',ok:'#16a34a',bad:'#dc2626',sub:'#9fc5ff'},
+{n:'🟢 أخضر',hs:'round',h:'#0f766e',a:'#14b8a6',t:'#134e4a',s:'#5f7f7b',z:'#e6f7f1',ln:'#ccefe6',bg:'#ffffff',ok:'#15803d',bad:'#dc2626',sub:'#c7f5ea'},
+{n:'🟡 ذهبي',hs:'gold',h:'#111827',a:'#c9a227',t:'#1f2937',s:'#6b7280',z:'#fbf5df',ln:'#eadfb4',bg:'#fffdf6',ok:'#15803d',bad:'#b91c1c',sub:'#ffffff'},
+{n:'⚪ إيصال',hs:'receipt',h:'#111111',a:'#111111',t:'#111111',s:'#666666',z:'#f4f4f4',ln:'#9a9a9a',bg:'#ffffff',ok:'#111111',bad:'#111111',sub:'#666666'}];
+function drawInv(s,it,k){const th=TH[k]||TH[0],W=800,RH=56,H=660+it.length*RH,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.direction='rtl';
+const T=(t,x,y,a,sz,col,b)=>{g.textAlign=a;g.fillStyle=col;g.font=(b?'bold ':'')+sz+'px Tahoma,Arial,sans-serif';g.fillText(t,x,y)};
+const R=(x,y,w,h,r,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();g.fill()};
+const D=(y,col)=>{g.strokeStyle=col;g.setLineDash([8,6]);g.lineWidth=2;g.beginPath();g.moveTo(30,y);g.lineTo(W-30,y);g.stroke();g.setLineDash([])};
+g.fillStyle=th.bg;g.fillRect(0,0,W,H);let y;
+if(th.hs=='band'){g.fillStyle=th.h;g.fillRect(0,0,W,120);T('NEXA MILK',W/2,62,'center',46,'#fff',1);T('فاتورة بيع',W/2,102,'center',26,th.sub);y=160}
+else if(th.hs=='round'){R(0,-60,W,200,44,th.h);g.globalAlpha=.13;g.fillStyle='#fff';g.beginPath();g.arc(720,20,90,0,7);g.fill();g.beginPath();g.arc(70,120,60,0,7);g.fill();g.globalAlpha=1;
+T('NEXA MILK',W/2,70,'center',46,'#fff',1);T('فاتورة بيع',W/2,110,'center',26,th.sub);y=185}
+else if(th.hs=='gold'){g.strokeStyle=th.a;g.lineWidth=6;g.strokeRect(14,14,W-28,H-28);g.lineWidth=1.5;g.strokeRect(26,26,W-52,H-52);
+g.fillStyle=th.h;g.fillRect(14,14,W-28,126);g.fillStyle=th.a;g.fillRect(14,140,W-28,5);
+T('NEXA MILK',W/2,75,'center',48,th.a,1);T('فاتورة بيع',W/2,116,'center',26,th.sub);y=185}
+else{T('NEXA MILK',W/2,72,'center',48,th.h,1);T('فاتورة بيع',W/2,110,'center',26,th.s);D(135,th.ln);y=175}
+T('المحل: '+nm('shops',s.shop_id),W-40,y+8,'right',30,th.t,1);T('التاريخ: '+s.date,W-40,y+50,'right',24,th.s);y+=85;
+const hc=th.hs=='gold'?th.a:th.hs=='receipt'?th.t:'#fff';
+if(th.hs=='band'){g.fillStyle=th.a;g.fillRect(20,y,W-40,50)}else if(th.hs=='round')R(20,y,W-40,50,25,th.a);else if(th.hs=='gold'){g.fillStyle=th.h;g.fillRect(36,y,W-72,50)}else D(y,th.t);
+T('المنتج',W-48,y+34,'right',24,hc,1);T('الكمية',410,y+34,'center',24,hc,1);T('السعر',245,y+34,'center',24,hc,1);T('المبلغ',110,y+34,'center',24,hc,1);
+if(th.hs=='receipt')D(y+50,th.t);y+=50;
+it.forEach((i,j)=>{if(j%2&&th.hs=='round')R(28,y+4,W-56,RH-8,16,th.z);else if(j%2&&th.hs!='receipt'){g.fillStyle=th.z;g.fillRect(th.hs=='gold'?36:20,y,th.hs=='gold'?W-72:W-40,RH)}
+T(P(i.product_id).name,W-48,y+37,'right',24,th.t);T(fq(i.product_id,i.qty),410,y+37,'center',20,th.t);
+T(f(i.price),245,y+37,'center',20,th.t);T(f(n(i.qty)*n(i.price)),110,y+37,'center',20,th.t,1);
+if(th.hs=='receipt')D(y+RH-1,th.ln);else if(th.hs!='round'){g.fillStyle=th.ln;g.fillRect(th.hs=='gold'?36:20,y+RH-1,th.hs=='gold'?W-72:W-40,1)}y+=RH});
+y+=30;if(th.hs=='round'||th.hs=='gold'){R(36,y-38,W-72,252,th.hs=='round'?24:10,th.z)}else if(th.hs=='receipt')D(y-20,th.t);
+const row=(l,v,col,sz)=>{T(l,W-56,y,'right',sz||28,th.t,1);T(v,56,y,'left',sz||28,col||th.t,1);y+=48};
+row('الإجمالي',f(s.total));row('المدفوع',f(s.paid),th.ok);row('المتبقي',f(n(s.total)-n(s.paid)),th.bad);
+if(th.hs=='receipt')D(y-14,th.t);else{g.fillStyle=th.hs=='gold'?th.a:th.ln;g.fillRect(56,y-14,W-112,2)}y+=22;
+row('إجمالي ما على المحل',f(debt('shops',s.shop_id)),th.bad,24);
+T('شكراً لتعاملكم معنا',W/2,y+50,'center',22,th.s);return c}
+function invPic(id){const s=S.sales.find(x=>x.id==id);if(!s)return toast('الفاتورة غير موجودة');
+const it=S.sale_items.filter(x=>x.sale_id==id);let k=0;try{k=+localStorage.getItem('invTheme')||0}catch(e){}
+let c=drawInv(s,it,k);
+const m=el(`<div class=md><h3>فاتورة ${nm('shops',s.shop_id)}</h3><div class=row id=thm style="margin:0 0 8px">${opts(TH,(t,i)=>`<button class="b${i==k?'':' o'}" data-i=${i} style="padding:6px 12px;font-size:13px">${t.n}</button>`)}</div><img src="${c.toDataURL('image/png')}" style="width:100%;border:1px solid #c9d6ec;border-radius:8px"><div class=row><button class=b id=ps>📤 مشاركة</button><button class="b o" id=pp>📄 PDF</button><button class="b o" id=pdl>⬇️ حفظ الصورة</button></div><button class="b o" onclick="this.closest('.mo').remove()">إغلاق</button></div>`);
+m.querySelectorAll('#thm button').forEach(bt=>bt.onclick=()=>{k=+bt.dataset.i;try{localStorage.setItem('invTheme',k)}catch(e){}c=drawInv(s,it,k);m.querySelector('img').src=c.toDataURL('image/png');m.querySelectorAll('#thm button').forEach(x=>x.className='b'+(x==bt?'':' o'))});
+const png=()=>new Promise(r=>c.toBlob(r,'image/png')),nf='invoice-'+s.date;
+const out=async(blob,name,type,share)=>{const file=new File([blob],name,{type});
+if(share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(e){}return}
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+m.querySelector('#ps').onclick=async()=>out(await png(),nf+'.png','image/png',1);
+m.querySelector('#pp').onclick=()=>out(mkPdf(c),nf+'.pdf','application/pdf',1);
+m.querySelector('#pdl').onclick=async()=>out(await png(),nf+'.png','image/png',0)}
+// ===== صورة فاتورة الشراء (نسخة داخلية) =====
+const n2=v=>n(v).toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2}).replace(/[\u202f\u00a0]/g,' ');
+function drawBuy(p,tva){
+const items=S.purchase_items.filter(x=>x.purchase_id==p.id),ids=[...new Set([...act('products').map(x=>x.id),...items.map(x=>x.product_id)])];
+const rows=ids.map(id=>{const l=items.filter(i=>i.product_id==id),q=sum(l,'qty'),amt=l.reduce((a,i)=>a+n(i.qty)*n(i.price),0);return{id,q,price:q?amt/q:n(P(id).buy_price),amt}});
+const ht=rows.reduce((a,r)=>a+r.amt,0),tv=tva?ht*0.19:0,tot=ht+tv,RH=46,W=800,H=450+rows.length*RH+(tva?3:1)*44;
+const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');g.direction='rtl';
+const T=(t,x,y,a,sz,col,b,d)=>{g.direction=d||'rtl';g.textAlign=a;g.fillStyle=col;g.font=(b?'bold ':'')+sz+'px Tahoma,Arial,sans-serif';g.fillText(t,x,y);g.direction='rtl'};
+const dm=d=>String(d).split('-').reverse().join('/');
+const L=(x1,y1,x2,y2,w)=>{g.strokeStyle='#111';g.lineWidth=w||2;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()};
+g.fillStyle='#fff';g.fillRect(0,0,W,H);
+T('فاتورة شراء',W/2,70,'center',46,'#111',1);T("FACTURE D'ACHAT",W/2,106,'center',24,'#555');L(20,128,W-20,128,3);
+const no=S.purchases.findIndex(x=>x.id==p.id)+1;
+T('المصنع : '+nm('suppliers',p.supplier_id),W-30,178,'right',30,'#111',1);T(dm(p.date)+' : التاريخ',30,178,'left',26,'#111',1,'ltr');
+T('رقم الفاتورة : '+no,W-30,222,'right',26,'#111',1);
+const X=[780,720,440,290,160,20],y0=260;
+g.fillStyle='#eceff4';g.fillRect(20,y0,760,50);
+['N°','DESIGNATIONS','Quantité','prix unitaire','MONTANT'].forEach((t,i)=>T(t,(X[i]+X[i+1])/2,y0+33,'center',19,'#111',1));
+let y=y0+50;
+rows.forEach((r,i)=>{const gr=r.q?'#111':'#8a8f98';
+T(String(i+1),750,y+31,'center',20,gr,1);T(P(r.id).name||'',710,y+31,'right',20,gr,1);
+T(r.q?fq(r.id,r.q):'0',365,y+31,'center',r.q?16:20,gr);T(n2(r.price),225,y+31,'center',19,gr,0,'ltr');T(n2(r.amt),90,y+31,'center',19,gr,r.q?1:0,'ltr');y+=RH});
+L(20,y0,780,y0,3);L(20,y0+50,780,y0+50,3);for(let k=1;k<=rows.length;k++)L(20,y0+50+k*RH,780,y0+50+k*RH,1.5);
+X.forEach(x=>L(x,y0,x,y,2));L(20,y,780,y,3);
+const tr=tva?[['Montant HT',ht],['TVA 19%',tv],['TOTAL TTC',tot]]:[['TOTAL',tot]],ty=y;
+tr.forEach((t,i)=>{const yy=ty+i*44;T(t[0],430,yy+30,'right',i==tr.length-1?22:19,'#111',1);T(n2(t[1]),90,yy+30,'center',i==tr.length-1?22:19,'#111',1,'ltr');L(160,yy+44,440,yy+44,2);L(20,yy+44,160,yy+44,2)});
+L(160,ty,160,ty+tr.length*44,2);L(20,ty,20,ty+tr.length*44,2);L(440,ty,440,ty+tr.length*44,2);L(20,ty,440,ty,2);
+T('المدفوع :',W-30,ty+34,'right',24,'#15803d',1);T(n2(p.paid)+' دج',W-135,ty+34,'right',24,'#15803d',1,'ltr');T('المتبقي :',W-30,ty+76,'right',24,'#b91c1c',1);T(n2(tot-n(p.paid))+' دج',W-135,ty+76,'right',24,'#b91c1c',1,'ltr');
+const fy=ty+tr.length*44+70;T('نسخة داخلية لتسجيل المشتريات من تطبيق NEXA MILK',W/2,fy,'center',20,'#6b7280');T('وليست فاتورة رسمية صادرة عن المصنع',W/2,fy+30,'center',20,'#6b7280');
+return c}
+function buyPic(id){const p=S.purchases.find(x=>x.id==id);if(!p)return toast('الفاتورة غير موجودة');
+let tva=true,c=drawBuy(p,tva);
+const m=el(`<div class=md><h3>فاتورة شراء — ${nm('suppliers',p.supplier_id)}</h3><div class=row id=tvr style="margin:0 0 8px"><button class=b data-v=1 style="padding:6px 12px;font-size:13px">مع TVA 19%</button><button class="b o" data-v=0 style="padding:6px 12px;font-size:13px">بدون TVA</button></div><img src="${c.toDataURL('image/png')}" style="width:100%;border:1px solid #c9d6ec;border-radius:8px"><div class=row><button class=b id=ps>📤 مشاركة</button><button class="b o" id=pp>📄 PDF</button><button class="b o" id=pdl>⬇️ حفظ الصورة</button></div><button class="b o" onclick="this.closest('.mo').remove()">إغلاق</button></div>`);
+m.querySelectorAll('#tvr button').forEach(bt=>bt.onclick=()=>{tva=bt.dataset.v=='1';c=drawBuy(p,tva);m.querySelector('img').src=c.toDataURL('image/png');m.querySelectorAll('#tvr button').forEach(x=>x.className='b'+(x==bt?'':' o'))});
+const png=()=>new Promise(r=>c.toBlob(r,'image/png')),nf='purchase-'+p.date;
+const out=async(blob,name,type,share)=>{const file=new File([blob],name,{type});
+if(share&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:name})}catch(e){}return}
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+m.querySelector('#ps').onclick=async()=>out(await png(),nf+'.png','image/png',1);
+m.querySelector('#pp').onclick=()=>out(mkPdf(c),nf+'.pdf','application/pdf',1);
+m.querySelector('#pdl').onclick=async()=>out(await png(),nf+'.png','image/png',0)}
 // ===== الدخول والتشغيل =====
 function loginUI(){app.innerHTML=`<div class=lg><h1>💧 NEXA MILK</h1><input id=em type=email placeholder="البريد الإلكتروني"><input id=pw type=password placeholder="كلمة المرور"><button class=b id=li style="width:100%">دخول</button></div>`;
 $('#li').onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:$('#em').value,password:$('#pw').value});error?toast('بيانات الدخول غير صحيحة'):start()}}
