@@ -116,7 +116,7 @@ function since(p){const d=new Date();if(p=='day')return today();if(p=='week')d.s
 // ===== قاعدة البيانات =====
 async function load(){const r=await Promise.all([...T.map(t=>sb.from(t).select(t=='purchases'?'id,supplier_id,date,total,paid,created_at':'*').order('created_at')),sb.from('purchases').select('id').not('image','is',null)]);
 T.forEach((t,i)=>{const{data,error}=r[i];if(error)throw new Error('تعذر تحميل '+t+': '+error.message);S[t]=data||[]});
-const hi=new Set((r[T.length].data||[]).map(x=>x.id));S.purchases.forEach(x=>x.hasimg=hi.has(x.id));
+const hi=new Set((r[T.length].data||[]).map(x=>x.id));try{const{data,error}=await sb.from('month_photos').select('id,month,supplier_id,created_at').order('created_at');S.mp=error?null:data||[]}catch(e){S.mp=null}S.purchases.forEach(x=>x.hasimg=hi.has(x.id));
 const sh={};S.sales.forEach(x=>sh[x.id]=x.shop_id);S.np=new Set();S.sale_items.forEach(i=>{if(Math.abs(n(i.price)-n(i.cost))<0.05)S.np.add(sh[i.sale_id])})}
 async function ins(t,row){const{data,error}=await sb.from(t).insert(row).select().single();if(error){toast(error.message);throw error}return data}
 // ===== نماذج عامة =====
@@ -279,10 +279,24 @@ ${opts(a,x=>`<div class=c2><b>${nm('suppliers',x.supplier_id)}</b> — ${x.date}
 const isNoP=id=>S.np.has(id);
 function nop(){const a=act('shops').filter(x=>isNoP(x.id)),sl=x=>S.sales.filter(s=>s.shop_id==x.id),tot=x=>sum(sl(x),'total');
 return `<h2>محلات بدون ربح</h2><p style="font-size:13px;color:var(--mut)">المحلات التي بيعت لها كل البضاعة بسعر التكلفة. تظهر هنا تلقائياً عند استعمال زر «بسعر التكلفة» في فاتورة البيع.</p><div class=g><div class=s><small>🏪 عدد المحلات</small><div>${a.length}</div></div><div class=s><small>🧾 إجمالي الفواتير</small><div>${f(a.reduce((t,x)=>t+tot(x),0))}</div></div><div class=s><small>✅ المدفوع</small><div class=gn>${f(a.reduce((t,x)=>t+sum(sl(x),'paid'),0))}</div></div><div class=s><small>⏳ الديون</small><div class=rd>${f(a.reduce((t,x)=>t+debt('shops',x.id),0))}</div></div></div>`+(a.length?opts(a,x=>`<div class=c2><b>${x.name}</b> ${x.owner||''} ${x.phone||''}<br>إجمالي الفواتير: ${f(tot(x))} | الدين: <b class=${debt('shops',x.id)>0?'rd':''}>${f(debt('shops',x.id))}</b><div class=row><a onclick="stmt('shops','${x.id}')">كشف الحساب</a><a onclick="pay('shops','${x.id}')">تحصيل</a>${x.phone&&debt('shops',x.id)>0?`<a onclick="waDebt('${x.id}')">📲 تذكير</a>`:''}</div></div>`):'<div class=c2>لا توجد محلات بدون ربح بعد</div>')}
-// ===== فواتير الشهر لكل مصنع =====
-let mf=today().slice(0,7);
-function minv(){const a=S.purchases.filter(x=>String(x.date).startsWith(mf)).sort(srt),g={};a.forEach(x=>(g[x.supplier_id]=g[x.supplier_id]||[]).push(x));
-return `<h2>فواتير الشهر لكل مصنع</h2><input type=month value="${mf}" onchange="mf=this.value||today().slice(0,7);render()"><div class=g><div class=s><small>🧾 عدد الفواتير</small><div>${a.length}</div></div><div class=s><small>💰 الإجمالي</small><div>${f(sum(a,'total'))}</div></div></div>`+(Object.keys(g).length?Object.keys(g).map(id=>{const l=g[id];return `<h3>🏭 ${nm('suppliers',id)||'بدون مصنع'} — ${f(sum(l,'total'))}</h3>`+opts(l,x=>`<div class=c2>${x.date}<br>الإجمالي: ${f(x.total)} | المدفوع: ${f(x.paid)} | المتبقي: <b class=rd>${f(n(x.total)-n(x.paid))}</b>${x.hasimg?`<img data-img="${x.id}" onclick="invView('purchases','${x.id}')" style="width:100%;min-height:60px;border-radius:12px;margin-top:8px">`:'<br><small>لا توجد صورة</small>'}<div class=row><a onclick="addInvImg('${x.id}',0)">📁 ${x.hasimg?'تغيير':'إضافة'} صورة</a><a onclick="addInvImg('${x.id}',1)">📷 كاميرا</a><a onclick="invView('purchases','${x.id}')">🧾 التفاصيل</a></div></div>`)}).join(''):'<div class=c2>لا توجد فواتير في هذا الشهر</div>')}
+// ===== فواتير الشهر لكل مصنع (صور فقط) =====
+let mf=today().slice(0,7),mfs='';
+const MPI={};
+function lazyMP(){document.querySelectorAll('img[data-mp]:not([src])').forEach(async i=>{const id=i.dataset.mp;if(MPI[id]===undefined){const{data}=await sb.from('month_photos').select('image').eq('id',id).single();MPI[id]=(data&&data.image)||''}if(MPI[id])i.src=MPI[id]})}
+function mpAdd(cam){const i=document.createElement('input');i.type='file';i.accept='image/*';if(cam)i.capture='environment';i.style.display='none';document.body.append(i);
+i.onchange=()=>{const fl=i.files[0];i.remove();if(!fl)return;const im=new Image();
+im.onload=async()=>{const s=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+const{error}=await sb.from('month_photos').insert({month:mf,supplier_id:mfs||null,image:c.toDataURL('image/jpeg',.7)});
+if(error)return toast(error.message);await load();render();toast('تم حفظ الصورة')};
+im.src=URL.createObjectURL(fl)};i.click()}
+function mpView(id){const x=(S.mp||[]).find(i=>i.id==id)||{};
+el(`<div class=md><h3>${nm('suppliers',x.supplier_id)||'بدون مصنع'} — ${x.month||''}</h3><img data-mp="${id}" style="max-width:100%;min-height:60px;border-radius:8px;margin:8px 0"><div class=row><button class="b o" onclick="mpDel('${id}')">🗑 حذف الصورة</button><button class="b o" onclick="this.closest('.mo').remove()">إغلاق</button></div></div>`);lazyMP()}
+async function mpDel(id){if(!confirm('حذف هذه الصورة؟'))return;const{error}=await sb.from('month_photos').delete().eq('id',id);if(error)return toast(error.message);delete MPI[id];document.querySelectorAll('.mo').forEach(m=>m.remove());await load();render()}
+function minv(){
+if(S.mp===null)return `<h2>فواتير الشهر لكل مصنع</h2><div class=c2>لم يتم إنشاء جدول الصور <b>month_photos</b> في Supabase بعد. أنشئه بأمر SQL الذي أرسلته لك ثم أعد فتح التطبيق.</div>`;
+const a=S.mp.filter(x=>x.month==mf);
+setTimeout(lazyMP,0);
+return `<h2>فواتير الشهر لكل مصنع</h2><input type=month value="${mf}" onchange="mf=this.value||today().slice(0,7);render()"><select onchange="mfs=this.value"><option value="">بدون مصنع</option>${opts(act('suppliers'),x=>`<option value=${x.id} ${mfs==x.id?'selected':''}>${x.name}</option>`)}</select><div class=row><button class=b onclick="mpAdd(0)">📁 إضافة صورة</button><button class="b o" onclick="mpAdd(1)">📷 كاميرا</button></div><p style="font-size:13px;color:var(--mut)">📸 ${a.length} صورة في هذا الشهر</p>`+(a.length?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${opts(a,x=>`<div class=c2 style="margin:0;padding:8px"><img data-mp="${x.id}" onclick="mpView('${x.id}')" style="width:100%;min-height:90px;border-radius:10px"><small>${nm('suppliers',x.supplier_id)||'بدون مصنع'}</small></div>`)}</div>`:'<div class=c2>لا توجد صور في هذا الشهر</div>')}
 const NAV=[['home','🏠','الرئيسية'],['sales','🧾','المبيعات'],['purchases','🚚','المشتريات'],['stock','📦','المخزون'],['more','☰','المزيد']];
 const IM={};
 function lazyImgs(){document.querySelectorAll('img[data-img]:not([src])').forEach(async i=>{const id=i.dataset.img;if(IM[id]===undefined){const{data}=await sb.from('purchases').select('image').eq('id',id).single();IM[id]=(data&&data.image)||''}if(i.dataset.img==id&&IM[id])i.src=IM[id]})}
