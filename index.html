@@ -283,20 +283,21 @@ return `<h2>محلات بدون ربح</h2><p style="font-size:13px;color:var(--
 let mf=today().slice(0,7),mfs='';
 const MPI={};
 function lazyMP(){document.querySelectorAll('img[data-mp]:not([src])').forEach(async i=>{const id=i.dataset.mp;if(MPI[id]===undefined){const{data}=await sb.from('month_photos').select('image').eq('id',id).single();MPI[id]=(data&&data.image)||''}if(MPI[id])i.src=MPI[id]})}
-function mpAdd(cam){const i=document.createElement('input');i.type='file';i.accept='image/*';if(cam)i.capture='environment';i.style.display='none';document.body.append(i);
+function mpAdd(cam,sid){const i=document.createElement('input');i.type='file';i.accept='image/*';if(cam)i.capture='environment';i.style.display='none';document.body.append(i);
 i.onchange=()=>{const fl=i.files[0];i.remove();if(!fl)return;const im=new Image();
 im.onload=async()=>{const s=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-const{error}=await sb.from('month_photos').insert({month:mf,supplier_id:mfs||null,image:c.toDataURL('image/jpeg',.7)});
+const{error}=await sb.from('month_photos').insert({month:mf,supplier_id:sid||null,image:c.toDataURL('image/jpeg',.7)});
 if(error)return toast(error.message);await load();render();toast('تم حفظ الصورة')};
 im.src=URL.createObjectURL(fl)};i.click()}
 function mpView(id){const x=(S.mp||[]).find(i=>i.id==id)||{};
 el(`<div class=md><h3>${nm('suppliers',x.supplier_id)||'بدون مصنع'} — ${x.month||''}</h3><img data-mp="${id}" style="max-width:100%;min-height:60px;border-radius:8px;margin:8px 0"><div class=row><button class="b o" onclick="mpDel('${id}')">🗑 حذف الصورة</button><button class="b o" onclick="this.closest('.mo').remove()">إغلاق</button></div></div>`);lazyMP()}
 async function mpDel(id){if(!confirm('حذف هذه الصورة؟'))return;const{error}=await sb.from('month_photos').delete().eq('id',id);if(error)return toast(error.message);delete MPI[id];document.querySelectorAll('.mo').forEach(m=>m.remove());await load();render()}
 function minv(){
-if(S.mp===null)return `<h2>فواتير الشهر لكل مصنع</h2><div class=c2>لم يتم إنشاء جدول الصور <b>month_photos</b> في Supabase بعد. أنشئه بأمر SQL الذي أرسلته لك ثم أعد فتح التطبيق.</div>`;
-const a=S.mp.filter(x=>x.month==mf);
+if(S.mp===null)return `<h2>فواتير الشهر لكل مصنع</h2><div class=c2>لم يتم إنشاء جدول الصور <b>month_photos</b> في Supabase بعد.</div>`;
+const a=S.mp.filter(x=>x.month==mf),sup=act('suppliers'),known=new Set(sup.map(x=>String(x.id))),orph=a.filter(x=>!x.supplier_id||!known.has(String(x.supplier_id)));
 setTimeout(lazyMP,0);
-return `<h2>فواتير الشهر لكل مصنع</h2><input type=month value="${mf}" onchange="mf=this.value||today().slice(0,7);render()"><select onchange="mfs=this.value"><option value="">بدون مصنع</option>${opts(act('suppliers'),x=>`<option value=${x.id} ${mfs==x.id?'selected':''}>${x.name}</option>`)}</select><div class=row><button class=b onclick="mpAdd(0)">📁 إضافة صورة</button><button class="b o" onclick="mpAdd(1)">📷 كاميرا</button></div><p style="font-size:13px;color:var(--mut)">📸 ${a.length} صورة في هذا الشهر</p>`+(a.length?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${opts(a,x=>`<div class=c2 style="margin:0;padding:8px"><img data-mp="${x.id}" onclick="mpView('${x.id}')" style="width:100%;min-height:90px;border-radius:10px"><small>${nm('suppliers',x.supplier_id)||'بدون مصنع'}</small></div>`)}</div>`:'<div class=c2>لا توجد صور في هذا الشهر</div>')}
+const sec=(id,name,l)=>`<div class=c2><b>🏭 ${name}</b> <span class=tg>${l.length} صورة</span><div class=row><button class=b onclick="mpAdd(0,'${id}')">📁 إضافة صورة</button><button class="b o" onclick="mpAdd(1,'${id}')">📷 كاميرا</button></div>${l.length?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">${opts(l,x=>`<img data-mp="${x.id}" onclick="mpView('${x.id}')" style="width:100%;min-height:90px;border-radius:10px">`)}</div>`:''}</div>`;
+return `<h2>فواتير الشهر لكل مصنع</h2><input type=month value="${mf}" onchange="mf=this.value||today().slice(0,7);render()">`+(sup.length?opts(sup,x=>sec(x.id,x.name,a.filter(p=>String(p.supplier_id)==String(x.id)))):'<div class=c2>أضف مصنعاً أولاً من قسم المصانع</div>')+(orph.length?sec('','صور بدون مصنع',orph):'')}
 const NAV=[['home','🏠','الرئيسية'],['sales','🧾','المبيعات'],['purchases','🚚','المشتريات'],['stock','📦','المخزون'],['more','☰','المزيد']];
 const IM={};
 function lazyImgs(){document.querySelectorAll('img[data-img]:not([src])').forEach(async i=>{const id=i.dataset.img;if(IM[id]===undefined){const{data}=await sb.from('purchases').select('image').eq('id',id).single();IM[id]=(data&&data.image)||''}if(i.dataset.img==id&&IM[id])i.src=IM[id]})}
