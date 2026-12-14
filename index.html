@@ -283,12 +283,11 @@ return `<h2>محلات بدون ربح</h2><p style="font-size:13px;color:var(--
 let mf=today().slice(0,7),mfs='';
 const MPI={};
 function lazyMP(){document.querySelectorAll('img[data-mp]:not([src])').forEach(async i=>{const id=i.dataset.mp;if(MPI[id]===undefined){const{data}=await sb.from('month_photos').select('image').eq('id',id).single();MPI[id]=(data&&data.image)||''}if(MPI[id])i.src=MPI[id]})}
-function mpAdd(cam,sid){const i=document.createElement('input');i.type='file';i.accept='image/*';if(cam)i.capture='environment';i.style.display='none';document.body.append(i);
-i.onchange=()=>{const fl=i.files[0];i.remove();if(!fl)return;const im=new Image();
-im.onload=async()=>{const s=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-const{error}=await sb.from('month_photos').insert({month:mf,supplier_id:sid||null,image:c.toDataURL('image/jpeg',.7)});
-if(error)return toast(error.message);await load();render();toast('تم حفظ الصورة')};
-im.src=URL.createObjectURL(fl)};i.click()}
+function mpAdd(cam,sid){const i=document.createElement('input');i.type='file';i.accept='image/*';if(!cam)i.multiple=true;if(cam)i.capture='environment';i.style.display='none';document.body.append(i);
+const shrink=fl=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>{const s=Math.min(1,1000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);ok(c.toDataURL('image/jpeg',.7))};im.onerror=()=>no(new Error('تعذر قراءة الصورة'));im.src=URL.createObjectURL(fl)});
+i.onchange=async()=>{const fls=[...i.files];i.remove();if(!fls.length)return;let done=0;
+for(const fl of fls){toast('جارٍ حفظ الصور '+(done+1)+' / '+fls.length);try{const img=await shrink(fl);const{error}=await sb.from('month_photos').insert({month:mf,supplier_id:sid||null,image:img});if(error)throw error;done++}catch(e){toast('تعذر حفظ صورة: '+(e.message||e))}}
+await load();render();toast('تم حفظ '+done+' صورة')};i.click()}
 function mpView(id){const x=(S.mp||[]).find(i=>i.id==id)||{};
 el(`<div class=md><h3>${nm('suppliers',x.supplier_id)||'بدون مصنع'} — ${x.month||''}</h3><img data-mp="${id}" style="max-width:100%;min-height:60px;border-radius:8px;margin:8px 0"><div class=row><button class="b o" onclick="mpDel('${id}')">🗑 حذف الصورة</button><button class="b o" onclick="this.closest('.mo').remove()">إغلاق</button></div></div>`);lazyMP()}
 async function mpDel(id){if(!confirm('حذف هذه الصورة؟'))return;const{error}=await sb.from('month_photos').delete().eq('id',id);if(error)return toast(error.message);delete MPI[id];document.querySelectorAll('.mo').forEach(m=>m.remove());await load();render()}
